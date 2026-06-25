@@ -1,0 +1,217 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  reg_id    String   @unique
+  role      roles
+  password  String
+  student   Student?
+  teacher   Teacher?
+  createdAt DateTime @default(now())
+}
+
+enum roles {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+model Student {
+  id                String             @id @default(uuid())
+  name              String
+  age               Int
+  sex               gender
+  userId            String             @unique
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classId           String
+  class             Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  studentQuizzes    StudentQuiz[]
+  attendanceRecords AttendanceRecord[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model Teacher {
+  id          String       @id @default(uuid())
+  name        String
+  age         Int
+  sex         gender
+  userId      String       @unique
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizzes     Quiz[]
+  attendances Attendance[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+enum gender {
+  MALE
+  FEMALE
+}
+
+model Class {
+  id            String         @id @default(uuid())
+  name          String
+  group         String
+  students      Student[]
+  quizzes       Quiz[]
+  attendances   Attendance[]
+  announcements Announcement[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@unique([name, group])
+}
+
+model Quiz {
+  id             String        @id @default(uuid())
+  title          String
+  description    String
+  isAvailable    Boolean       @default(false)
+  duration       Int?
+  passingScore   Int?          @default(50)
+  startDate      DateTime?
+  endDate        DateTime?
+  allowRetry     Boolean       @default(false)
+  maxAttempts    Int           @default(1)
+  isPublished    Boolean       @default(false)
+  totalMarks     Int           @default(0)
+  teacherId      String
+  teacher        Teacher       @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  questions      Question[]
+  studentQuizzes StudentQuiz[]
+  classId        String
+  class          Class         @relation(fields: [classId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+model Question {
+  id        String       @id @default(uuid())
+  text      String
+  type      QuestionType
+  marks     Int          @default(1)
+  order     Int          @default(0)
+  quizId    String
+  quiz      Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  options   Option[]
+  answers   Answer[]
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  SHORT_ANSWER
+}
+
+model Option {
+  id         String   @id @default(uuid())
+  text       String
+  isCorrect  Boolean  @default(false)
+  order      Int      @default(0)
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers    Answer[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model StudentQuiz {
+  id            String    @id @default(uuid())
+  studentId     String
+  student       Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  quizId        String
+  quiz          Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  attemptNumber Int       @default(1)
+  score         Int       @default(0)
+  attempts      Int       @default(1)
+  completed     Boolean   @default(false)
+  submittedAt   DateTime?
+  timeTaken     Int?
+  createdAt     DateTime  @default(now())
+  answers       Answer[]
+
+  @@unique([studentId, quizId, attemptNumber])
+}
+
+model Answer {
+  id               String      @id @default(uuid())
+  studentQuizId    String
+  studentQuiz      StudentQuiz @relation(fields: [studentQuizId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOptionId String?
+  selectedOption   Option?     @relation(fields: [selectedOptionId], references: [id], onDelete: Cascade)
+  textAnswer       String?
+  createdAt        DateTime    @default(now())
+}
+
+model Attendance {
+  id                String             @id @default(uuid())
+  date              DateTime           @default(now())
+  classId           String
+  class             Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacherId         String?
+  teacher           Teacher?           @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  attendanceRecords AttendanceRecord[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model AttendanceRecord {
+  id           String           @id @default(uuid())
+  attendanceId String
+  attendance   Attendance       @relation(fields: [attendanceId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status       AttendanceStatus @default(PRESENT)
+  note         String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model Announcement {
+  id String @id @default(uuid())
+
+  title   String
+  message String
+
+  targetType AnnouncementTarget
+
+  classId String?
+  class   Class?  @relation(fields: [classId], references: [id])
+
+  createdBy String
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum AnnouncementTarget {
+  ALL_CLASSES
+  CLASS
+  TEACHERS
+}
